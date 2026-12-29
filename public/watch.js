@@ -15,6 +15,53 @@ async function load(password) {
   } catch { msg('Network error. Reload the page.'); }
 }
 
+const clock = t => {
+  t = Math.floor(t) || 0;
+  const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, x = String(t % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`;
+};
+
+function controls(v, d) {
+  const box = $('box'), seek = $('seek'), speed = $('speed');
+  let timer, last = 0;
+  const wake = () => {
+    box.classList.remove('idle'); clearTimeout(timer);
+    timer = setTimeout(() => { if (!v.paused) box.classList.add('idle'); }, 3000);
+  };
+  const toggle = () => v.paused ? v.play().catch(() => {}) : v.pause();
+  const skip = s => { v.currentTime = Math.max(0, v.currentTime + s); wake(); };
+  $('pp').onclick = toggle;
+  $('back').onclick = () => skip(-10);
+  $('fwd').onclick = () => skip(10);
+  v.onplay = v.onpause = () => { $('pp').textContent = v.paused ? '▶' : '❚❚'; wake(); };
+  v.ontimeupdate = () => { $('time').textContent = clock(v.currentTime); seek.value = v.currentTime / v.duration * 1000 || 0; };
+  v.ondurationchange = () => { $('dur').textContent = clock(v.duration); };
+  seek.oninput = () => { if (v.duration) v.currentTime = seek.value / 1000 * v.duration; wake(); };
+  speed.replaceChildren(...d.allowed_speeds.map(x => new Option(x + 'x', x)));
+  speed.value = d.default_speed;
+  speed.onchange = () => { v.playbackRate = +speed.value; wake(); };
+  $('fit').onclick = () => { v.style.objectFit = v.style.objectFit === 'cover' ? 'contain' : 'cover'; wake(); };
+  $('full').onclick = async () => {
+    try {
+      if (document.fullscreenElement) return await document.exitFullscreen();
+      if (!box.requestFullscreen) return v.webkitEnterFullscreen?.();
+      await box.requestFullscreen();
+      if (v.videoWidth > v.videoHeight) await screen.orientation.lock('landscape');
+    } catch {}
+  };
+  // single tap shows/hides controls, double tap on a side seeks 10s
+  $('ui').onclick = e => {
+    if (e.target.closest('button,select,input')) return wake();
+    const r = box.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, t = Date.now();
+    if (t - last < 300 && (x < .4 || x > .6)) skip(x < .5 ? -10 : 10);
+    else if (box.classList.contains('idle') || v.paused) wake();
+    else box.classList.add('idle');
+    last = t;
+  };
+}
+
+const unsupported = 'This phone browser cannot show this video format (for example H.265/HEVC or 10-bit).';
+
 function play(d) {
   const v = $('video');
   document.title = $('title').textContent = d.title;
@@ -24,25 +71,27 @@ function play(d) {
     Object.assign(t, { kind: 'subtitles', label: 'Subtitles', default: true,
       src: URL.createObjectURL(new Blob([d.subtitle_vtt], { type: 'text/vtt' })) });
     v.append(t);
+    $('cc').hidden = false;
+    $('cc').onclick = () => {
+      const x = v.textTracks[0], on = x.mode === 'showing';
+      x.mode = on ? 'hidden' : 'showing'; $('cc').style.opacity = on ? .5 : 1;
+    };
   }
-  v.addEventListener('error', () => msg('This video cannot be played (link expired or unsupported format).'));
-  v.addEventListener('loadedmetadata', () => { msg(''); v.playbackRate = d.default_speed; });
-  v.addEventListener('ratechange', () => {
-    if (!d.allowed_speeds.includes(v.playbackRate)) v.playbackRate = d.default_speed;
+  controls(v, d);
+  v.addEventListener('error', () => msg('Cannot play: the link expired or the format is not supported.'));
+  v.addEventListener('loadedmetadata', () => { msg(v.videoWidth ? '' : unsupported); v.playbackRate = d.default_speed; });
+  v.addEventListener('timeupdate', () => {
+    if (v.currentTime > 3 && v.getVideoPlaybackQuality?.().totalVideoFrames === 0) msg(unsupported);
   });
   v.defaultPlaybackRate = d.default_speed;
-  v.src = d.video_url;
+  v.src = d.video_url + (d.thumbnail_url || d.video_url.includes('#') ? '' : '#t=0.1');
   $('view').hidden = false;
-  if (window.Plyr) new Plyr(v, {
-    iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/plyr/3.7.8/plyr.svg',
-    storage: { enabled: false },
-    controls: ['play-large', 'play', 'progress', 'current-time', 'duration', 'mute', 'volume',
-      'captions', 'settings', 'pip', 'fullscreen'],
-    speed: { selected: d.default_speed, options: d.allowed_speeds },
-    captions: { active: true, update: true }
-  });
+  if (d.allow_download && /Android/i.test(navigator.userAgent)) {
+    const u = new URL(d.video_url);
+    Object.assign($('app'), { hidden: false,
+      href: `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;action=android.intent.action.VIEW;type=video/*;end` });
+  }
   if (d.allow_download) Object.assign($('dl'), { href: d.video_url, hidden: false });
-  else v.setAttribute('controlslist', 'nodownload');
   $('share').hidden = !d.allow_share;
   $('share').onclick = async () => {
     try {
@@ -51,6 +100,14 @@ function play(d) {
     } catch {}
   };
 }
+
+$('save').onclick = async () => {
+  try {
+    const r = await fetch('/api/user/saved', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token }) });
+    if (r.status === 401) location.href = '/saved?add=' + encodeURIComponent(token);
+    else $('save').textContent = r.ok ? 'Saved' : 'Try again';
+  } catch { $('save').textContent = 'Try again'; }
+};
 
 $('lock').onsubmit = e => { e.preventDefault(); load($('pw').value); };
 load();

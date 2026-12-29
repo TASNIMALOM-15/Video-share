@@ -1,48 +1,73 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Admin</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>VideoShare Admin</title>
 <style>
-body{margin:0 auto;max-width:720px;padding:12px;background:#0d0f12;color:#eee;font:16px system-ui,sans-serif}
-input,select,button{font:inherit;padding:9px;border-radius:8px;border:1px solid #444;background:#1b1f26;color:#eee}
-input:not([type=checkbox]),select{width:100%;box-sizing:border-box;margin:4px 0 10px}
-button{cursor:pointer;margin:2px}
-article{border:1px solid #333;border-radius:10px;padding:10px;margin:8px 0;overflow-wrap:anywhere}
-label{display:block}.inline{display:inline-block;margin-right:12px}
-[hidden]{display:none!important}
+:root{--bg:#141826;--card:#1f2538;--line:#343c58;--text:#eef0f7;--dim:#9aa3bf;--accent:#ffb547;--bad:#ff7a85;--ok:#6fd6a0;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0 auto;max-width:720px;padding:10px 10px 80px;background:var(--bg);color:var(--text);font:15px system-ui,sans-serif}
+input,select,button{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px 10px}
+button{cursor:pointer;background:var(--card)}.main{background:var(--accent);border-color:var(--accent);color:#1b1400;font-weight:600}
+.del{color:var(--bad)}:focus-visible{outline:2px solid var(--accent)}
+input:not([type=checkbox]),select{width:100%;margin:3px 0 8px}
+label{display:block;color:var(--dim);font-size:13px}
+header{display:flex;justify-content:space-between;align-items:center}h1{font-size:19px;margin:4px 0}
+#stats{color:var(--dim);font-size:13px;margin:4px 0 8px}
+.box,article{background:var(--card);border-radius:10px;padding:10px;margin-bottom:8px}
+summary{cursor:pointer;font-weight:600}details[open]>summary{margin-bottom:8px}
+.row{display:flex;gap:10px;align-items:center}.row>div{flex:1;min-width:0}
+.thumb{width:88px;aspect-ratio:16/9;border-radius:6px;background:var(--line);object-fit:cover;flex:none}
+.name{font-weight:600;overflow-wrap:anywhere}.meta{color:var(--dim);font-size:12px;overflow-wrap:anywhere}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.acts button{padding:5px 10px;font-size:13px}
+.state{font-size:12px;font-weight:600;color:var(--ok)}.state.off{color:var(--bad)}
+.chips label{display:inline-block;margin:0 10px 8px 0}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;max-width:720px;margin:auto;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:var(--card)}
+nav button{flex:1}nav button[aria-current]{border-color:var(--accent);color:var(--accent)}
+#msg{position:fixed;left:10px;right:10px;bottom:70px;max-width:700px;margin:auto;padding:10px;border-radius:8px;background:var(--text);color:#111;overflow-wrap:anywhere;z-index:2}
+#msg:empty{display:none}
 </style>
 </head>
 <body>
 <p id="msg" role="status"></p>
-<form id="login" hidden>
+<form id="login" class="box" hidden>
+<h1>VideoShare</h1>
 <label>Admin password<input name="password" type="password" required autocomplete="current-password"></label>
-<button>Login</button>
+<button class="main">Login</button>
 </form>
 <div id="app" hidden>
-<button id="logout">Logout</button>
-<h3 id="vhead">Add video</h3>
+<header><h1>VideoShare</h1><button id="logout">Logout</button></header>
+<div id="stats"></div>
+<input id="search" type="search" placeholder="Search by title" aria-label="Search by title">
+
+<section data-tab="videos">
+<details class="box" id="vbox"><summary id="vhead">Add video</summary>
 <form id="vform">
-<label>Title<input name="title" required></label>
 <label>Direct video URL<input name="video_url" type="url" required></label>
-<label>Thumbnail URL<input name="thumbnail_url" type="url"></label>
-<label>Subtitle (.vtt / .srt)<input name="sub" type="file" accept=".vtt,.srt"></label>
-<label class="inline"><input name="nosub" type="checkbox"> Remove subtitle</label>
-<div><button>Save</button><button type="reset">Clear</button></div>
-</form>
-<h3>Videos</h3><div id="videos"></div>
-<h3>New share link</h3>
-<form id="lform">
+<label>Title (filled automatically, you can edit)<input name="title"></label>
+<label>Thumbnail URL (optional)<input name="thumbnail_url" type="url"></label>
+<label>Subtitle .vtt or .srt (optional)<input name="sub" type="file" accept=".vtt,.srt"></label>
+<div class="chips"><label><input name="nosub" type="checkbox"> Remove subtitle</label></div>
+<button class="main">Save video</button> <button type="reset">Cancel</button>
+</form></details>
+<div id="videos"></div>
+</section>
+
+<section data-tab="links" hidden><div id="links"></div></section>
+
+<section data-tab="new" hidden>
+<form id="lform" class="box">
 <label>Video<select name="video_id" required></select></label>
-<div id="speeds">Allowed speeds: </div>
+<div id="speeds" class="chips"><label>Allowed speeds</label></div>
 <label>Default speed<select name="default_speed"></select></label>
 <label>Expires (empty = never)<input name="expires" type="datetime-local"></label>
 <label>Password (optional)<input name="password" type="password" autocomplete="new-password"></label>
-<label class="inline"><input name="allow_download" type="checkbox"> Download button</label>
-<label class="inline"><input name="allow_share" type="checkbox"> Share button</label>
-<div><button>Generate link</button></div>
+<div class="chips"><label><input name="allow_download" type="checkbox"> Download button</label><label><input name="allow_share" type="checkbox"> Share button</label></div>
+<button class="main">Generate link</button>
 </form>
-<h3>Links</h3><div id="links"></div>
+</section>
+
+<nav><button data-go="videos">Videos</button><button data-go="links">Links</button><button data-go="new">New link</button></nav>
 </div>
 <script src="/admin.js"></script>
 </body>

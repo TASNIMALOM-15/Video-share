@@ -1,37 +1,42 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Video</title>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/plyr/3.7.8/plyr.css">
 <style>
-body{margin:0;background:#0d0f12;color:#eee;font:16px system-ui,sans-serif}
-main{max-width:960px;margin:auto;padding:12px}
-video{width:100%;max-height:80vh;background:#000}
-h1{font-size:1.2rem;overflow-wrap:anywhere}
-input,button,a.btn{font:inherit;padding:10px 14px;border-radius:8px;border:1px solid #444;background:#1b1f26;color:#eee;text-decoration:none;cursor:pointer}
-.row{display:flex;gap:8px;flex-wrap:wrap}
-[hidden]{display:none!important}
+body{margin:0;background:#000;color:#eee;font:15px system-ui,sans-serif}
+main{max-width:960px;margin:auto}[hidden]{display:none!important}
+input,button,select,a.btn{font:inherit;color:#fff;background:#222a;border:0;border-radius:8px;padding:8px 12px;text-decoration:none;cursor:pointer}
+#msg,#lock,#extra,h1{margin:10px}h1{font-size:1.05rem;overflow-wrap:anywhere}
+#box{position:relative;background:#000;user-select:none;-webkit-tap-highlight-color:transparent}
+video{display:block;width:100%;aspect-ratio:16/9;max-height:85vh;object-fit:contain}
+#box:fullscreen video{height:100%;max-height:none;aspect-ratio:auto}
+#ui{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;transition:opacity .2s}
+#box.idle #ui{opacity:0}#box.idle #ui *{pointer-events:none}
+#mid{position:absolute;top:50%;left:0;right:0;transform:translateY(-50%);display:flex;justify-content:center;gap:28px}
+#mid button{min-width:52px;height:52px;border-radius:26px}
+#bar{display:flex;align-items:center;gap:6px;padding:4px 8px;background:linear-gradient(transparent,#000c);font-size:13px}
+#seek{flex:1;min-width:0;accent-color:#ffb547}#bar button,#bar select{padding:6px 8px}select option{background:#222}
+#extra{display:flex;gap:8px;flex-wrap:wrap}
 </style>
 </head>
 <body>
 <main>
 <p id="msg" role="status">Loading…</p>
-<form id="lock" class="row" hidden>
-<input id="pw" type="password" placeholder="Password" required autocomplete="off">
-<button>Unlock</button>
-</form>
+<form id="lock" hidden><input id="pw" type="password" placeholder="Password" required autocomplete="off"> <button>Unlock</button></form>
 <section id="view" hidden>
-<video id="video" playsinline controls preload="metadata"></video>
-<h1 id="title"></h1>
-<div class="row">
-<a id="dl" class="btn" rel="noreferrer" download hidden>Download</a>
-<button id="share" type="button" hidden>Share</button>
+<div id="box">
+<video id="video" playsinline preload="metadata"></video>
+<div id="ui">
+<div id="mid"><button id="back" aria-label="Back 10 seconds">−10</button><button id="pp" aria-label="Play or pause">▶</button><button id="fwd" aria-label="Forward 10 seconds">+10</button></div>
+<div id="bar"><span id="time">0:00</span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Seek"><span id="dur">0:00</span>
+<select id="speed" aria-label="Speed"></select><button id="cc" hidden>CC</button><button id="fit" aria-label="Fit or fill">⤢</button><button id="full" aria-label="Fullscreen">⛶</button></div>
 </div>
+</div>
+<h1 id="title"></h1>
+<div id="extra"><a id="app" class="btn" hidden>Open in player app</a><a id="dl" class="btn" rel="noreferrer" download hidden>Download</a><button id="share" hidden>Share</button><button id="save">Save</button><a class="btn" href="/saved">Saved videos</a></div>
 </section>
 </main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/plyr/3.7.8/plyr.min.js"></script>
 <script src="/watch.js"></script>
 </body>
 </html>

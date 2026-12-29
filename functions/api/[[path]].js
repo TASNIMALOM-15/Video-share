@@ -44,8 +44,25 @@ function videoFields(b) {
     b.thumbnail_url ? httpsUrl(b.thumbnail_url, 'thumbnail_url') : null, vtt || null];
 }
 
+// Best-effort file name: Content-Disposition first, then the last part of the URL
+async function fileName(link) {
+  let url = new URL(httpsUrl(link, 'video_url')), header = '';
+  try {
+    const r = await fetch(url, { headers: { range: 'bytes=0-0' }, signal: AbortSignal.timeout(8000) });
+    header = r.headers.get('content-disposition') || '';
+    if (r.url) url = new URL(r.url);
+    await r.body?.cancel();
+  } catch {}
+  const star = header.match(/filename\*=(?:UTF-8'')?([^;]+)/i);
+  const plain = header.match(/filename="?([^";]+)"?/i);
+  let name = star?.[1] || plain?.[1] || url.searchParams.get('filename') || url.searchParams.get('name') || url.pathname.split('/').pop() || '';
+  try { name = decodeURIComponent(name); } catch {}
+  return name.replace(/\.(mp4|mkv|webm|mov|m4v|avi|ts)$/i, '').replace(/[._]+/g, ' ').trim().slice(0, 150) || 'Video ' + new Date().toISOString().slice(0, 10);
+}
+
 async function admin(req, env, [res, id], body) {
   const db = env.DB, m = req.method;
+  if (res === 'name' && m === 'POST') return json({ title: await fileName(body.video_url) });
   if (res === 'videos') {
     if (m === 'GET') return json((await db.prepare('SELECT * FROM videos ORDER BY id DESC').all()).results);
     if (m === 'POST') {

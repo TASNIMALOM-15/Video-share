@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Saved videos</title>
+<style>
+body{margin:0 auto;max-width:600px;padding:12px;background:#141826;color:#eef0f7;font:15px system-ui,sans-serif}[hidden]{display:none!important}
+input,button{font:inherit;color:inherit;background:#1f2538;border:1px solid #343c58;border-radius:8px;padding:9px 12px}
+input{width:100%;box-sizing:border-box;margin-bottom:8px}header{display:flex;justify-content:space-between;align-items:center}
+article{display:flex;gap:10px;align-items:center;background:#1f2538;border-radius:10px;padding:10px;margin-bottom:8px}
+a{color:#ffb547;flex:1;overflow-wrap:anywhere;text-decoration:none}img{width:80px;aspect-ratio:16/9;object-fit:cover;border-radius:6px}
+</style>
+</head>
+<body>
+<p id="msg" role="status"></p>
+<form id="auth" hidden>
+<input name="name" placeholder="Username" required autocomplete="username" autocapitalize="none">
+<input name="password" type="password" placeholder="Password (6+)" required autocomplete="current-password">
+<button value="login">Login</button> <button value="signup">Create account</button>
+</form>
+<section id="app" hidden><header><h3 id="who"></h3><button id="logout">Logout</button></header><div id="list"></div></section>
+<script src="/saved.js"></script>
+</body>
+</html>

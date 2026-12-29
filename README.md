@@ -1,7 +1,7 @@
 # VideoShare
 
 ## Architecture
-Browser -> Cloudflare Pages (public/) -> Pages Functions (Workers) -> D1
+Browser -> Cloudflare Worker (public/ assets + worker.js) -> D1
 Video bytes: DeepStorage -> Browser (direct, no proxy)
 
 ## Database (schema.sql)
@@ -27,13 +27,11 @@ videos 1—N links. attempts = login/password rate limit.
     npx wrangler d1 create video-share        # id -> wrangler.toml
     npx wrangler d1 execute video-share --local --file=schema.sql
     printf 'ADMIN_PASSWORD=change-me-long\nSECRET=%s\n' "$(openssl rand -hex 32)" > .dev.vars
-    npx wrangler pages dev
-Production:
-    npx wrangler d1 execute video-share --remote --file=schema.sql
-    npx wrangler pages project create video-share
-    npx wrangler pages secret put ADMIN_PASSWORD
-    npx wrangler pages secret put SECRET
-    npx wrangler pages deploy
+    npx wrangler dev
+Production: নিচের Deploy অংশ দেখুন।
+
+## Deploy (Cloudflare Worker + static assets)
+D1 `video-share` বানিয়ে `schema.sql` চালান, `wrangler.toml`-এ Database ID বসান। Git repository import করুন; Build command খালি, Deploy command `npx wrangler deploy`। Secret: `ADMIN_PASSWORD`, `SECRET`।
 
 ## Phases
 1. Design, schema, backend API (done)
@@ -42,12 +40,12 @@ Production:
 4. Deploy & testing
 
 ## Viewer test (অথবা /admin ব্যবহার করুন)
-`npx wrangler pages dev` চালিয়ে:
+`npx wrangler dev` চালিয়ে:
 
-    B=http://localhost:8788/api/admin
+    B=http://localhost:8787/api/admin
     curl -c c.txt $B/login -H 'content-type: application/json' -d '{"password":"change-me-long"}'
     curl -b c.txt $B/videos -H 'content-type: application/json' -d '{"title":"Test","video_url":"https://YOUR_URL"}'
     curl -b c.txt $B/links -H 'content-type: application/json' -d '{"video_id":1}'
 
-তারপর browser-এ `http://localhost:8788` + পাওয়া `path` খুলুন। URL যাচাই: `/test`
+তারপর browser-এ `http://localhost:8787` + পাওয়া `path` খুলুন। URL যাচাই: `/test`
 Cookie `Secure`, তাই local curl/browser-এ login cookie না গেলে deploy করা HTTPS সাইটে টেস্ট করুন।
