@@ -1,0 +1,34 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Video URL test</title>
+<style>body{font:16px system-ui;max-width:720px;margin:auto;padding:12px}input,video{width:100%;box-sizing:border-box}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+<h3>Video URL test</h3>
+<input id="u" type="url" placeholder="DeepStorage direct URL (https)">
+<button id="go">Test</button>
+<video id="v" controls muted preload="auto"></video>
+<pre id="out"></pre>
+<script>
+const log = t => out.textContent += t + '\n';
+go.onclick = async () => {
+  out.textContent = '';
+  const url = u.value.trim();
+  if (!url.startsWith('https://')) return log('https URL required');
+  v.onerror = () => log('PLAYBACK: failed, code ' + v.error.code + ' (2 network, 3 decode, 4 unsupported/HTTP error)');
+  v.onloadedmetadata = () => {
+    log(`PLAYBACK: ok, ${v.videoWidth}x${v.videoHeight}, ${Math.round(v.duration)}s`);
+    if (!v.videoWidth) log('No video picture: codec may be unsupported');
+    const target = v.duration * 0.9, start = Date.now();
+    v.onseeked = () => log(`SEEK to 90%: ok in ${Date.now() - start} ms (several seconds on a big file suggests no Range)`);
+    v.currentTime = target;
+  };
+  v.src = url;
+  const stop = new AbortController();
+  try {
+    const r = await fetch(url, { headers: { Range: 'bytes=0-1' }, signal: stop.signal, referrerPolicy: 'no-referrer' });
+    log('RANGE: ' + (r.status === 206 ? 'supported (206)' : 'not confirmed, HTTP ' + r.status));
+    log('CONTENT-TYPE: ' + r.headers.get('content-type'));
+  } catch {
+    log('CORS/fetch: blocked or network error. Video may still play; Range and Content-Type cannot be read from the page.');
+  } finally { stop.abort(); }
+};
+</script>

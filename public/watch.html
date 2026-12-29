@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Video</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/plyr/3.7.8/plyr.css">
+<style>
+body{margin:0;background:#0d0f12;color:#eee;font:16px system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:12px}
+video{width:100%;max-height:80vh;background:#000}
+h1{font-size:1.2rem;overflow-wrap:anywhere}
+input,button,a.btn{font:inherit;padding:10px 14px;border-radius:8px;border:1px solid #444;background:#1b1f26;color:#eee;text-decoration:none;cursor:pointer}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<p id="msg" role="status">Loading…</p>
+<form id="lock" class="row" hidden>
+<input id="pw" type="password" placeholder="Password" required autocomplete="off">
+<button>Unlock</button>
+</form>
+<section id="view" hidden>
+<video id="video" playsinline controls preload="metadata"></video>
+<h1 id="title"></h1>
+<div class="row">
+<a id="dl" class="btn" rel="noreferrer" download hidden>Download</a>
+<button id="share" type="button" hidden>Share</button>
+</div>
+</section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/plyr/3.7.8/plyr.min.js"></script>
+<script src="/watch.js"></script>
+</body>
+</html>
