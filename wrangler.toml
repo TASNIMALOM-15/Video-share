@@ -5,4 +5,4 @@ pages_build_output_dir = "public"
 [[d1_databases]]
 binding = "DB"
 database_name = "video-share"
-database_id = "PASTE_YOUR_D1_ID"
+database_id = "03413b45-edc0-45d4-855c-3891faa8fc2d"
