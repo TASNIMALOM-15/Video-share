@@ -1,3 +1,4 @@
+keep_vars = true
 name = "video-share"
 compatibility_date = "2026-12-01"
 main = "worker.js"
