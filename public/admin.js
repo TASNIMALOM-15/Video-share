@@ -103,10 +103,10 @@ async function subtitle(file) {
 }
 vform.onreset = () => { $('prog').textContent = ''; checkId++; $('check').textContent = ''; editing = null; $('vhead').textContent = 'Add video'; $('vbox').open = false; };
 async function autoName() {
-  const f = vform.elements, link = f.video_url.value.trim();
+  const f = vform.elements, link = f.video_url.value.trim().split(/\s+/)[0];
   if (f.title.value.trim() || !link.startsWith('https://')) return;
   const { title } = await api('name', 'POST', { video_url: link });
-  if (!f.title.value.trim() && f.video_url.value.trim() === link) f.title.value = title;
+  if (!f.title.value.trim() && f.video_url.value.trim().startsWith(link)) f.title.value = title;
 }
 // Can this phone's browser show the picture? Loads the video muted and looks for decoded frames.
 let checkId = 0;
@@ -135,7 +135,7 @@ function checkVideo(link) {
   };
   v.src = link;
 }
-vform.elements.video_url.onchange = e => { checkVideo(e.target.value.trim()); run(autoName)(); };
+vform.elements.video_url.onchange = e => { checkVideo(e.target.value.trim().split(/\s+/)[0]); run(autoName)(); };
 $('file').onchange = () => {
   const file = $('file').files[0];
   if (file) checkVideo(URL.createObjectURL(file));
@@ -168,7 +168,7 @@ $('up').onclick = run(async () => {
     }
     const done = await api('b2', 'POST', { action: 'done', ...job, parts });
     const f = vform.elements;
-    f.video_url.value = done.video_url;
+    f.video_url.value = (f.video_url.value.trim() + '\n' + done.video_url).trim();
     if (!f.title.value.trim()) f.title.value = file.name.replace(/\.[^.]+$/, '').replace(/[._]+/g, ' ');
     $('prog').textContent = 'Uploaded. Now tap Save video.';
   } catch (e) {

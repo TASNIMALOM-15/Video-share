@@ -1,0 +1,8 @@
+plugins { id "com.android.application" }
+android {
+    namespace "com.videoshare.app"
+    compileSdk 34
+    defaultConfig { applicationId "com.videoshare.app"; minSdk 24; targetSdk 34; versionCode 1; versionName "1.0" }
+    // fixed key so a new APK installs over the old one (keep the repository private)
+    signingConfigs { debug { storeFile file("../app.p12"); storePassword "android"; keyAlias "app"; keyPassword "android"; storeType "pkcs12" } }
+}

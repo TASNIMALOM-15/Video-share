@@ -84,14 +84,36 @@ function play(d) {
     if (v.currentTime > 3 && v.getVideoPlaybackQuality?.().totalVideoFrames === 0) msg(unsupported);
   });
   v.defaultPlaybackRate = d.default_speed;
-  v.src = d.video_url + (d.thumbnail_url || d.video_url.includes('#') ? '' : '#t=0.1');
-  $('view').hidden = false;
-  if (d.allow_download && /Android/i.test(navigator.userAgent)) {
-    const u = new URL(d.video_url);
-    Object.assign($('app'), { hidden: false,
-      href: `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;action=android.intent.action.VIEW;type=video/*;end` });
+  const list = d.sources || [{ url: d.video_url }];
+  const buttons = list.map((x, i) => {
+    const b = document.createElement('button');
+    b.textContent = 'Server ' + (i + 1);
+    b.onclick = () => use(i);
+    return b;
+  });
+  $('servers').replaceChildren(...buttons);
+  let resume = 0, resumePlay = false;
+  v.addEventListener('loadedmetadata', () => {
+    if (resume) v.currentTime = resume;
+    if (resumePlay) v.play().catch(() => {});
+    v.playbackRate = +$('speed').value;
+    resume = 0; resumePlay = false;
+  });
+  function use(i) {
+    const { url, download } = list[i];
+    // keep the position when switching servers
+    if (v.src) { resume = v.currentTime || resume; resumePlay = resumePlay || !v.paused; msg(''); }
+    buttons.forEach((b, n) => { b.style.background = n === i ? '#ffb547' : ''; b.style.color = n === i ? '#111' : ''; });
+    v.src = url + (d.thumbnail_url || url.includes('#') ? '' : '#t=0.1');
+    if (d.allow_download && /Android/i.test(navigator.userAgent)) {
+      const u = new URL(url);
+      Object.assign($('app'), { hidden: false,
+        href: `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;action=android.intent.action.VIEW;type=video/*;end` });
+    }
+    if (d.allow_download) Object.assign($('dl'), { href: download || url, hidden: false });
   }
-  if (d.allow_download) Object.assign($('dl'), { href: d.download_url || d.video_url, hidden: false });
+  use(0);
+  $('view').hidden = false;
   $('share').hidden = !d.allow_share;
   $('share').onclick = async () => {
     try {

@@ -42,7 +42,10 @@ function videoFields(b) {
   if (!title) fail(400, 'title required');
   const vtt = String(b.subtitle_vtt || '');
   if (vtt && (!vtt.startsWith('WEBVTT') || vtt.length > 500000)) fail(400, 'subtitle must be WebVTT, max 500k');
-  return [title, String(b.video_url).startsWith('b2:videos/') ? b.video_url : httpsUrl(b.video_url, 'video_url'),
+  // one link per line = one server each (max 6)
+  const links = lines(b.video_url).slice(0, 6).map(u => u.startsWith('b2:videos/') ? u : httpsUrl(u, 'video_url'));
+  if (!links.length) httpsUrl('', 'video_url');
+  return [title, links.join('\n'),
     b.thumbnail_url ? httpsUrl(b.thumbnail_url, 'thumbnail_url') : null, vtt || null];
 }
 
@@ -62,6 +65,8 @@ async function fileName(link) {
   return name.replace(/\.(mp4|mkv|webm|mov|m4v|avi|ts)$/i, '').replace(/[._]+/g, ' ').trim().slice(0, 150) || 'Video ' + new Date().toISOString().slice(0, 10);
 }
 
+const lines = v => String(v || '').split(/\s+/).filter(Boolean);
+
 // b2:<key> becomes a temporary private URL; other links are returned unchanged
 const playUrl = (env, v, seconds, query) => v.startsWith('b2:') ? presign(env, 'GET', v.slice(3), query, seconds) : v;
 
@@ -72,7 +77,7 @@ async function admin(req, env, [res, id], body) {
   if (res === 'videos') {
     if (m === 'GET') {
       const rows = (await db.prepare('SELECT * FROM videos ORDER BY id DESC').all()).results;
-      for (const r of rows) if (r.video_url.startsWith('b2:')) r.play_url = await playUrl(env, r.video_url, 3600);
+      for (const r of rows) r.play_url = await playUrl(env, lines(r.video_url)[0] || '', 3600);
       return json(rows);
     }
     if (m === 'POST') {
@@ -148,9 +153,12 @@ export async function onRequest({ request: req, env }) {
         if (!same(row.password_hash, await hmac(env.SECRET, row.password_salt + ':' + body.password))) fail(401, 'Wrong password');
       }
       const ttl = Math.max(60, Math.min(21600, row.expires_at ? row.expires_at - now() : 21600));
-      const download = row.allow_download && row.video_url.startsWith('b2:')
-        ? await playUrl(env, row.video_url, ttl, { 'response-content-disposition': 'attachment' }) : undefined;
-      return json({ title: row.title, video_url: await playUrl(env, row.video_url, ttl), download_url: download, thumbnail_url: row.thumbnail_url,
+      const sources = await Promise.all(lines(row.video_url).map(async u => ({
+        url: await playUrl(env, u, ttl),
+        download: row.allow_download && u.startsWith('b2:')
+          ? await playUrl(env, u, ttl, { 'response-content-disposition': 'attachment' }) : undefined
+      })));
+      return json({ title: row.title, video_url: sources[0].url, sources, thumbnail_url: row.thumbnail_url,
         subtitle_vtt: row.subtitle_vtt, default_speed: row.default_speed,
         allowed_speeds: JSON.parse(row.allowed_speeds),
         allow_download: !!row.allow_download, allow_share: !!row.allow_share });
