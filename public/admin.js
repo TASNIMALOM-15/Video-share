@@ -35,7 +35,7 @@ function thumb(x) {
   const n = el(x.thumbnail_url ? 'img' : 'video', '');
   n.className = 'thumb';
   if (x.thumbnail_url) Object.assign(n, { alt: '', loading: 'lazy', src: x.thumbnail_url });
-  else Object.assign(n, { muted: true, playsInline: true, preload: 'metadata', src: x.video_url + '#t=3' });
+  else Object.assign(n, { muted: true, playsInline: true, preload: 'metadata', src: (x.play_url || x.video_url) + '#t=3' });
   n.onerror = () => n.replaceWith(box('thumb'));
   return n;
 }
@@ -101,14 +101,82 @@ async function subtitle(file) {
     t = 'WEBVTT\n\n' + t.replace(/(\d\d:\d\d:\d\d),(\d{3})/g, '$1.$2');
   return t;
 }
-vform.onreset = () => { editing = null; $('vhead').textContent = 'Add video'; $('vbox').open = false; };
+vform.onreset = () => { $('prog').textContent = ''; checkId++; $('check').textContent = ''; editing = null; $('vhead').textContent = 'Add video'; $('vbox').open = false; };
 async function autoName() {
   const f = vform.elements, link = f.video_url.value.trim();
   if (f.title.value.trim() || !link.startsWith('https://')) return;
   const { title } = await api('name', 'POST', { video_url: link });
   if (!f.title.value.trim() && f.video_url.value.trim() === link) f.title.value = title;
 }
-vform.elements.video_url.onchange = run(autoName);
+// Can this phone's browser show the picture? Loads the video muted and looks for decoded frames.
+let checkId = 0;
+function checkVideo(link) {
+  const id = ++checkId, out = $('check');
+  if (!/^(https|blob):/.test(link)) { out.textContent = ''; return; }
+  const v = el('video', '');
+  let timer;
+  const done = text => {
+    clearTimeout(timer); v.ontimeupdate = v.onerror = v.onloadedmetadata = null;
+    v.pause(); v.removeAttribute('src'); v.load();
+    if (id === checkId) out.textContent = text;
+  };
+  const ok = '✅ This video plays in this browser';
+  const bad = '❌ Picture will not show in this browser (likely HEVC or unsupported format)';
+  out.textContent = 'Checking video...';
+  timer = setTimeout(() => done('⚠️ Could not check (slow or broken link). Try Open after making the link.'), 20000);
+  v.muted = true; v.playsInline = true;
+  v.onerror = () => done('❌ Cannot play: broken link or unsupported format');
+  v.onloadedmetadata = () => {
+    if (!v.videoWidth) return done(bad);
+    v.play().catch(() => done('⚠️ Could not check fully. Try Open after making the link.'));
+  };
+  v.ontimeupdate = () => {
+    if (v.currentTime > 1) done(v.getVideoPlaybackQuality?.().totalVideoFrames === 0 ? bad : ok);
+  };
+  v.src = link;
+}
+vform.elements.video_url.onchange = e => { checkVideo(e.target.value.trim()); run(autoName)(); };
+$('file').onchange = () => {
+  const file = $('file').files[0];
+  if (file) checkVideo(URL.createObjectURL(file));
+};
+let uploading = false;
+addEventListener('beforeunload', e => { if (uploading) e.preventDefault(); });
+async function retry(task) {
+  for (let i = 1; ; i++) {
+    try { return await task(); }
+    catch (e) { if (i === 3) throw e; await new Promise(r => setTimeout(r, 2000 * i)); }
+  }
+}
+$('up').onclick = run(async () => {
+  const file = $('file').files[0];
+  if (!file) return msg('Choose a video first');
+  if (uploading) return;
+  uploading = true; $('up').disabled = true;
+  let job;
+  try {
+    job = await api('b2', 'POST', { action: 'start', name: file.name });
+    const size = Math.max(10 * 1048576, Math.ceil(file.size / 900)), parts = Math.ceil(file.size / size);
+    for (let n = 1; n <= parts; n++) {
+      $('prog').textContent = `Uploading ${Math.round((n - 1) / parts * 100)}%`;
+      await retry(async () => {
+        const { url } = await api('b2', 'POST', { action: 'part', ...job, part: n });
+        const r = await fetch(url, { method: 'PUT', body: file.slice((n - 1) * size, n * size) })
+          .catch(() => { throw new Error(job.corsOk ? 'Network error' : 'Upload blocked: set CORS Rules on the B2 bucket'); });
+        if (!r.ok) throw new Error('B2 upload failed: HTTP ' + r.status);
+      });
+    }
+    const done = await api('b2', 'POST', { action: 'done', ...job, parts });
+    const f = vform.elements;
+    f.video_url.value = done.video_url;
+    if (!f.title.value.trim()) f.title.value = file.name.replace(/\.[^.]+$/, '').replace(/[._]+/g, ' ');
+    $('prog').textContent = 'Uploaded. Now tap Save video.';
+  } catch (e) {
+    $('prog').textContent = 'Failed';
+    if (job) api('b2', 'POST', { action: 'abort', ...job }).catch(() => {});
+    throw e;
+  } finally { uploading = false; $('up').disabled = false; }
+});
 vform.onsubmit = run(async () => {
   const f = vform.elements, file = f.sub.files[0];
   await autoName();

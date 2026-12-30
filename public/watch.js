@@ -91,7 +91,7 @@ function play(d) {
     Object.assign($('app'), { hidden: false,
       href: `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;action=android.intent.action.VIEW;type=video/*;end` });
   }
-  if (d.allow_download) Object.assign($('dl'), { href: d.video_url, hidden: false });
+  if (d.allow_download) Object.assign($('dl'), { href: d.download_url || d.video_url, hidden: false });
   $('share').hidden = !d.allow_share;
   $('share').onclick = async () => {
     try {

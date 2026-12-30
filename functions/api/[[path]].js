@@ -1,3 +1,5 @@
+import { presign, upload } from '../../b2.js';
+
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), {
   status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers } });
@@ -40,7 +42,7 @@ function videoFields(b) {
   if (!title) fail(400, 'title required');
   const vtt = String(b.subtitle_vtt || '');
   if (vtt && (!vtt.startsWith('WEBVTT') || vtt.length > 500000)) fail(400, 'subtitle must be WebVTT, max 500k');
-  return [title, httpsUrl(b.video_url, 'video_url'),
+  return [title, String(b.video_url).startsWith('b2:videos/') ? b.video_url : httpsUrl(b.video_url, 'video_url'),
     b.thumbnail_url ? httpsUrl(b.thumbnail_url, 'thumbnail_url') : null, vtt || null];
 }
 
@@ -60,11 +62,19 @@ async function fileName(link) {
   return name.replace(/\.(mp4|mkv|webm|mov|m4v|avi|ts)$/i, '').replace(/[._]+/g, ' ').trim().slice(0, 150) || 'Video ' + new Date().toISOString().slice(0, 10);
 }
 
+// b2:<key> becomes a temporary private URL; other links are returned unchanged
+const playUrl = (env, v, seconds, query) => v.startsWith('b2:') ? presign(env, 'GET', v.slice(3), query, seconds) : v;
+
 async function admin(req, env, [res, id], body) {
   const db = env.DB, m = req.method;
   if (res === 'name' && m === 'POST') return json({ title: await fileName(body.video_url) });
+  if (res === 'b2' && m === 'POST') return json(await upload(env, body, new URL(req.url).origin));
   if (res === 'videos') {
-    if (m === 'GET') return json((await db.prepare('SELECT * FROM videos ORDER BY id DESC').all()).results);
+    if (m === 'GET') {
+      const rows = (await db.prepare('SELECT * FROM videos ORDER BY id DESC').all()).results;
+      for (const r of rows) if (r.video_url.startsWith('b2:')) r.play_url = await playUrl(env, r.video_url, 3600);
+      return json(rows);
+    }
     if (m === 'POST') {
       const r = await db.prepare('INSERT INTO videos (title,video_url,thumbnail_url,subtitle_vtt,created_at) VALUES (?,?,?,?,?)')
         .bind(...videoFields(body), now()).run();
@@ -137,7 +147,10 @@ export async function onRequest({ request: req, env }) {
         await limit(env, `link:${row.id}:${ip}`);
         if (!same(row.password_hash, await hmac(env.SECRET, row.password_salt + ':' + body.password))) fail(401, 'Wrong password');
       }
-      return json({ title: row.title, video_url: row.video_url, thumbnail_url: row.thumbnail_url,
+      const ttl = Math.max(60, Math.min(21600, row.expires_at ? row.expires_at - now() : 21600));
+      const download = row.allow_download && row.video_url.startsWith('b2:')
+        ? await playUrl(env, row.video_url, ttl, { 'response-content-disposition': 'attachment' }) : undefined;
+      return json({ title: row.title, video_url: await playUrl(env, row.video_url, ttl), download_url: download, thumbnail_url: row.thumbnail_url,
         subtitle_vtt: row.subtitle_vtt, default_speed: row.default_speed,
         allowed_speeds: JSON.parse(row.allowed_speeds),
         allow_download: !!row.allow_download, allow_share: !!row.allow_share });

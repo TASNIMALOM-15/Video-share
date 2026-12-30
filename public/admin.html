@@ -43,7 +43,10 @@ nav button{flex:1}nav button[aria-current]{border-color:var(--accent);color:var(
 <section data-tab="videos">
 <details class="box" id="vbox"><summary id="vhead">Add video</summary>
 <form id="vform">
-<label>Direct video URL<input name="video_url" type="url" required></label>
+<label>Upload to B2 (mp4, mkv, webm, mov)<input id="file" type="file" accept="video/*,.mkv"></label>
+<p><button type="button" id="up">Upload</button> <span id="prog" class="meta" role="status"></span></p>
+<label>Or direct video URL<input name="video_url" type="url" required></label>
+<p id="check" class="meta" role="status"></p>
 <label>Title (filled automatically, you can edit)<input name="title"></label>
 <label>Thumbnail URL (optional)<input name="thumbnail_url" type="url"></label>
 <label>Subtitle .vtt or .srt (optional)<input name="sub" type="file" accept=".vtt,.srt"></label>
