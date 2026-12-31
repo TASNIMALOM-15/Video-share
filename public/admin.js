@@ -215,4 +215,22 @@ $('login').onsubmit = run(async () => {
 });
 $('logout').onclick = run(async () => { await api('logout', 'POST', {}); show(false); });
 go('videos');
+$('paste').onclick = async () => {
+  const box = vform.elements.video_url;
+  try {
+    const text = (await navigator.clipboard.readText()).trim();
+    if (!text) return msg('Clipboard is empty');
+    box.value = (box.value.trim() + '\n' + text).trim();
+    box.dispatchEvent(new Event('change'));
+  } catch { box.focus(); msg('Paste is blocked here. Long-press the box and choose Paste.'); }
+};
+// opened from the Telegram bot: ?title=...&links=...
+const incoming = new URLSearchParams(location.search);
+if (incoming.get('links')) {
+  $('vbox').open = true;
+  vform.elements.video_url.value = incoming.get('links');
+  vform.elements.title.value = incoming.get('title') || '';
+  checkVideo(incoming.get('links').split(/\s+/)[0]);
+  history.replaceState(null, '', location.pathname + location.hash);
+}
 run(refresh)();
